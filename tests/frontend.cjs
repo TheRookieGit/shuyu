@@ -32,6 +32,16 @@ async function run(){
   assert.ok(![...d.querySelectorAll('.card-title')].some(el=>el.textContent.includes('损坏')),'no broken archive masquerading as book');
   assert.equal($('#lite-link').getAttribute('href'),'lite/','entry to Shuyu Lite');
   console.log('PASS catalog only: no reading, history, favorites, annotations or archive placeholders');
+  const lastQuery=()=>new URL(requests.filter(r=>r.url.startsWith('/api/books?')).at(-1).url,base).searchParams;
+  const sorted=()=>[lastQuery().get('sort'),lastQuery().get('order')].join(' ');
+  assert.equal(sorted(),'added desc');assert.equal($('#sort-select').value,'added');
+  for(const [sort,first,second] of [['modified','desc','asc'],['title','asc','desc'],['size','desc','asc'],['words','desc','asc'],['added','desc','asc']]){
+    $('#sort-select').value=sort;$('#sort-select').dispatchEvent(new w.Event('change'));
+    await waitFor(()=>sorted()===`${sort} ${first}`,sort+' usual order');const text=$('#sort-order').textContent;
+    $('#sort-order').click();await waitFor(()=>sorted()===`${sort} ${second}`,sort+' reversed');assert.notEqual($('#sort-order').textContent,text);
+  }
+  await waitFor(()=>d.querySelectorAll('.book-card:not(.skeleton)').length===8,'sorted library');
+  console.log('PASS most recently found first, every sort in both directions');
   $('#search-input').value='小舟';$('#search-input').dispatchEvent(new w.Event('input',{bubbles:true}));
   await waitFor(()=>d.querySelectorAll('.book-card').length===1&&$('.card-title').textContent==='夜航','deep archive search');
   $('.cover-button').click();await waitFor(()=>$('#detail-dialog').open,'details');

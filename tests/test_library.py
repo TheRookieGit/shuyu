@@ -78,6 +78,26 @@ class LibraryTests(LibraryFixture,unittest.TestCase):
         self.assertIn(self.lib.issues()[0]['code'],{'damaged','format','engine'})
         self.assertNotIn('folders',self.lib.stats())
 
+    def test_every_sort_works_in_both_directions(self):
+        ids=[b['id'] for b in self.lib.listing({})['items']]
+        self.assertGreater(len(ids),3)
+        with self.lib.db() as db:
+            db.execute('DELETE FROM book_text_metrics')
+            for n,uid in enumerate(ids):
+                # A different sequence per field, so no sort can pass by using another's column.
+                db.execute('UPDATE books SET added=?,mtime=?,size=?,title=? WHERE id=?',(n,(n+1)%len(ids),(n+2)%len(ids),f'b{(n+3)%len(ids):02}',uid))
+                if n:db.execute("INSERT INTO book_text_metrics(book_id,version_id,word_count,source_signature,content_hash,updated) VALUES(?,'',?,'','',0)",(uid,n*10))
+        def listed(**query):return [b['id'] for b in self.lib.listing(query)['items']]
+        size=len(ids)
+        expected={'added':ids,**{sort:sorted(ids,key=lambda uid:(ids.index(uid)+shift)%size) for sort,shift in [('modified',1),('size',2),('title',3)]}}
+        for sort,ascending in expected.items():
+            self.assertEqual(listed(sort=sort,order='asc'),ascending,sort)
+            self.assertEqual(listed(sort=sort,order='desc'),ascending[::-1],sort)
+        self.assertEqual(listed(sort='words',order='asc'),ids[1:]+ids[:1])
+        self.assertEqual(listed(sort='words',order='desc'),ids[:0:-1]+ids[:1])
+        self.assertEqual(listed(),ids[::-1])
+        self.assertEqual(listed(sort='title'),expected['title'])
+
     def test_no_reading_metadata_or_activities(self):
         book=self.book('故事')
         forbidden={'favorite','status','tags','notes','progress','last_read','last_entry'}

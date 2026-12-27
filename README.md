@@ -153,7 +153,7 @@ Windows 电脑关机、书屿没有运行或隧道断开时，Lite 会弹出提�
 
 Windows 定位使用 [`SHOpenFolderAndSelectItems`](https://learn.microsoft.com/en-us/windows/win32/api/shlobj_core/nf-shlobj_core-shopenfolderandselectitems)，不拼接 Explorer 的 `/select` 参数。
 
-书名和作者从文件名识别。封面是本地排版封面，不是真实出版封面。支持格式筛选、排序、分页，按 `/` 可搜索。
+书名和作者从文件名识别。封面是本地排版封面，不是真实出版封面。支持格式筛选、分页，按 `/` 可搜索。书架默认按最近发现排序，也可按文件更新时间、书名、文件大小或字数排序，每种都能切换正序和反序；没有字数的书始终排在字数排序的最后。
 
 ## 去重与更新状态
 

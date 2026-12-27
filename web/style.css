@@ -409,6 +409,8 @@ main{padding:27px 18px 0}
 .shelf-results{min-width:0}
 .shelf-results .shelf-heading{min-height:39px;padding-bottom:18px;margin-bottom:15px;border-bottom:1px solid var(--line)}
 .shelf-heading select{padding:9px 12px;background:transparent;border:1px solid var(--line);border-radius:7px;color:var(--muted);font:11px var(--sans);max-width:145px}
+.sort-controls{display:flex;gap:6px;flex-shrink:0}
+#sort-order{padding:9px 12px;background:transparent;border:1px solid var(--line);border-radius:7px;color:var(--muted);font:11px var(--sans);white-space:nowrap;cursor:pointer}
 .shelf-results .classification-summary{margin-bottom:14px;font-size:10px}
 .catalog-layout .book-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:28px 20px}
 .active-filters{display:flex;flex-wrap:wrap;gap:7px;margin-bottom:18px}
@@ -444,7 +446,7 @@ main{padding:27px 18px 0}
 .wish-add{margin-left:auto}
 .wish-add svg{width:15px;height:15px}
 .catalog-layout.wish-mode{grid-template-columns:minmax(0,1fr)}
-.wish-mode .filter-panel,.wish-mode #mobile-filter-toggle,.wish-mode #sort-select,.wish-mode .classification-summary,.wish-mode .active-filters{display:none!important}
+.wish-mode .filter-panel,.wish-mode #mobile-filter-toggle,.wish-mode .sort-controls,.wish-mode .classification-summary,.wish-mode .active-filters{display:none!important}
 .wish-mode .book-grid:not(.list-view){grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
 .book-cover.wish-cover{background:transparent;border:1.5px dashed #b7c3ae;box-shadow:none;color:#7d8c74}
 .book-cover.wish-cover:before{display:none}
@@ -504,7 +506,7 @@ main{padding:27px 18px 0}
   .wish-add{padding:9px 13px}
   .shelf-results .shelf-heading{padding-bottom:10px;margin-bottom:10px;min-height:0}
   .shelf-heading h2{font-size:15px}
-  .shelf-heading select{font-size:12px;padding:8px 10px;max-width:130px}
+  .shelf-heading select,#sort-order{font-size:12px;padding:8px 10px;max-width:130px}
   .shelf-results .classification-summary{font-size:10px;margin-bottom:10px}
   #mobile-filter-toggle{display:none!important}
   .selected-filter{padding:7px 12px;font-size:12px}

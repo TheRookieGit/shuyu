@@ -381,8 +381,11 @@ class Library:
         if publication:
             where.append('id IN (SELECT id FROM ('+self.organizer.publication_projection()+') WHERE pub_status IN ('+','.join('?' for _ in publication)+'))')
             params.extend([six_months_ago().isoformat(),self.root,*publication])
-        order = {'added':'added DESC,mtime DESC','title':'title COLLATE NOCASE','size':'size DESC',
-                 'words':"(SELECT word_count FROM book_text_metrics WHERE book_id=books.id AND version_id='') DESC"}.get(query.get('sort'),'mtime DESC')
+        sort = query.get('sort') if query.get('sort') in ('modified','title','size','words') else 'added'
+        direction = {'asc':'ASC','desc':'DESC'}.get(query.get('order'),'ASC' if sort=='title' else 'DESC')
+        # Books without a word count stay at the end either way; id keeps pages stable among equal values.
+        order = {'added':'added {0},mtime {0}','modified':'mtime {0}','title':'title COLLATE NOCASE {0}','size':'size {0}',
+                 'words':"(SELECT word_count FROM book_text_metrics WHERE book_id=books.id AND version_id='') {0} NULLS LAST"}[sort].format(direction)+',id'
         page = max(1,int(query.get('page',1)))
         limit = min(100,max(1,int(query.get('limit',48))))
         clause = ' AND '.join(where)
