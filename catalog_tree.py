@@ -76,11 +76,14 @@ class CatalogTree:
         if not isinstance(path,list) or not all(isinstance(p,str) for p in path):
             raise ValueError('无效的文件夹路径。')
         data = self._data()
-        node = data['tree']
+        node = data['tree'];on_disk = True
         for name in path:
             node = node['children'].get(name)
             if node is None:raise ValueError('这个文件夹已不在书库中，请重新扫描。')
+            on_disk = on_disk and node['kind']=='folder'
         children = [{'name':name,'kind':child['kind'],'has_children':bool(child['children'] or child['books']),
+                     # Only real folders can be ignored, not archives or folders inside them.
+                     'can_ignore':on_disk and child['kind']=='folder',
                      **self._counts(child,data['canonical'])} for name,child in node['children'].items()]
         children.sort(key=lambda c:(-c['total'],c['name']))
         direct = node['books'][:BOOK_LIMIT]

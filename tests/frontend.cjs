@@ -234,6 +234,18 @@ async function run(){
   treeRow('合集.zip').click();[...d.querySelectorAll('[data-tree-book]')].find(el=>el.textContent.includes('夜航')).click();
   await waitFor(()=>$('#detail-dialog').open&&$('.detail-info h2').textContent==='夜航','open a book from the tree');
   $('[data-close="detail-dialog"]').click();$('[data-close="tree-dialog"]').click();
+  assert.equal($('#folder-notice').hidden,true);
+  const requestsTo=url=>requests.filter(r=>r.url===url&&r.options);
+  $('#tree-button').click();await waitFor(()=>d.querySelector('[data-ignore-path="重复来源"]'),'ignore button on a folder');
+  assert.equal(d.querySelector('[data-ignore-path="合集.zip"]'),null,'archives cannot be ignored');
+  d.querySelector('[data-ignore-path="重复来源"]').click();await waitFor(()=>$('#tree-dialog').open&&d.querySelector('[data-tree-path]')&&!d.querySelector('[data-ignore-path="重复来源"]'),'folder leaves the tree');
+  assert.deepEqual(JSON.parse(requestsTo('/api/ignored').at(-1).options.body),{action:'ignore',path:'重复来源'});
+  $('[data-close="tree-dialog"]').click();$('#settings-button').click();$('#ignored-button').click();
+  await waitFor(()=>$('#ignored-dialog').open&&d.querySelector('[data-ignored-action="restore"]'),'ignored list');
+  d.querySelector('[data-ignored-action="restore"]').click();await waitFor(()=>!d.querySelector('[data-ignored-action="restore"]'),'restored');
+  $('[data-close="ignored-dialog"]').click();
+  await waitFor(()=>w.eval('state.stats.scan.running')===false,'restore scan').catch(()=>{});
+  console.log('PASS ignore a folder from the tree and restore it from settings');
   console.log('PASS folder tree counts, nested archives, expand/collapse and opening a book from the tree');
   console.log('PASS wishlist dashed cards, download addresses, wish matching, auto-clean status and phone navigation');
   assert.ok(!requests.some(r=>/\/api\/(update|progress|export|import)/.test(r.url)),'no activity or annotation writes');

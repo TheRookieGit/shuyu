@@ -55,13 +55,16 @@ class AutoCleaner:
             return 0
         if not values['enabled']:return 0
         extensions = sorted(SUPPORTED)
+        # Folders that look like working files wait for the reader's choice instead of using up Claude.
+        undecided = [item['path'] for item in self.lib.ignored.suggestions()]
         with self.lib.db() as db:
             count = db.execute(f'''INSERT OR IGNORE INTO auto_clean
               SELECT b.id,b.root,'queued','','','',? FROM books b
               WHERE b.root=? AND b.missing=0 AND b.added>=? AND b.ext IN ({','.join('?' for _ in extensions)})
               AND {self.lib.organizer.visible_sql('b')} AND b.rel NOT LIKE ?
+              AND NOT EXISTS (SELECT 1 FROM json_each(?) f WHERE substr(b.rel,1,length(f.value)+1)=f.value||'/')
               AND NOT EXISTS (SELECT 1 FROM book_versions v WHERE v.book_id=b.id)''',
-              (time.time(),self.lib.root,values['since'],*extensions,UPLOAD_FOLDER+'/%')).rowcount
+              (time.time(),self.lib.root,values['since'],*extensions,UPLOAD_FOLDER+'/%',json.dumps(undecided))).rowcount
         if count:self.start()
         return count
 
@@ -81,7 +84,7 @@ class AutoCleaner:
 
     def _next(self):
         with self.lib.db() as db:
-            row = db.execute("SELECT book_id FROM auto_clean WHERE root=? AND status='queued' ORDER BY updated,book_id LIMIT 1",(self.lib.root,)).fetchone()
+            row = db.execute("SELECT a.book_id FROM auto_clean a JOIN books b ON b.id=a.book_id WHERE a.root=? AND a.status='queued' AND b.missing=0 ORDER BY a.updated,a.book_id LIMIT 1",(self.lib.root,)).fetchone()
         return row[0] if row else None
 
     def _record(self,book_id,status,message='',job_id=None,version_id=''):
@@ -154,8 +157,8 @@ class AutoCleaner:
     def status(self):
         values = self.settings()
         with self.lib.db() as db:
-            counts = {r[0]:r[1] for r in db.execute('SELECT status,count(*) FROM auto_clean WHERE root=? GROUP BY status',(self.lib.root,))}
+            counts = {r[0]:r[1] for r in db.execute('SELECT a.status,count(*) FROM auto_clean a JOIN books b ON b.id=a.book_id WHERE a.root=? AND b.missing=0 GROUP BY a.status',(self.lib.root,))}
             recent = [dict(r)|{'label':STATES.get(r['status'],r['status'])} for r in db.execute('''SELECT a.book_id,a.status,a.message,a.updated,b.title
-              FROM auto_clean a JOIN books b ON b.id=a.book_id WHERE a.root=? ORDER BY a.updated DESC LIMIT 8''',(self.lib.root,))]
+              FROM auto_clean a JOIN books b ON b.id=a.book_id WHERE a.root=? AND b.missing=0 ORDER BY a.updated DESC LIMIT 8''',(self.lib.root,))]
         return {'enabled':values['enabled'],'since':values['since'],'counts':counts,'recent':recent,
                 'blocked':self.blocked if counts.get('queued') else '','options':OPTIONS,'label':LABEL}

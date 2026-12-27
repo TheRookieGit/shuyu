@@ -34,6 +34,7 @@ from wishlist import Wishlist
 from auto_clean import AutoCleaner
 from catalog_tree import CatalogTree
 from lite_upload import Uploads, skipped_by_scan
+from scan_ignore import IgnoredFolders, inside, marked_folder, software_folder, software_member
 from book_names import metadata
 from weread import WeRead, WeReadError
 from netdisk import NetDisk, NetDiskError
@@ -105,6 +106,7 @@ class Library:
         self.organizer.refresh()
         self.access = RemoteAccess(self)
         self.wishlist = Wishlist(self)
+        self.ignored = IgnoredFolders(self)
         self.auto = AutoCleaner(self)
         self.tree = CatalogTree(self)
         self.uploads = Uploads(self)
@@ -209,8 +211,15 @@ class Library:
         try:
             if not root.is_dir():
                 raise UserError('书库暂时无法访问，请确认磁盘已连接。')
+            ignored = self.ignored.folders()
             for current,dirs,files in os.walk(root,followlinks=False,onerror=errors.append):
+                here = Path(current).relative_to(root).as_posix()
+                if here!='.' and marked_folder(files):
+                    dirs[:] = []
+                    continue
+                prefix = '' if here=='.' else here+'/'
                 dirs[:] = [name for name in dirs if not name.startswith('.') and name not in {'__MACOSX','$RECYCLE.BIN'}
+                           and not software_folder(name) and not any(inside(prefix+name,folder) for folder in ignored)
                            and not (Path(current)/name).is_symlink()
                            and not (Path(current)/name).resolve().is_relative_to(self.data_dir)
                            and not getattr(Path(current)/name,'is_junction',lambda:False)()]
@@ -235,6 +244,7 @@ class Library:
                         elif ext in ARCHIVES:
                             self.scan_state['phase'] = '自动展开压缩包'
                             manifest,cached = self.inventory(path,root_string,stat,generation,force)
+                            manifest = [leaf for leaf in manifest if not software_member(leaf['chain'])]
                             if cached and touch(path,manifest):
                                 continue
                             for leaf in manifest:
@@ -416,7 +426,7 @@ class Library:
             sources=db.execute("SELECT count(*) FROM books WHERE root=? AND missing=0 AND kind<>'archive'",(self.root,)).fetchone()[0]
         kinds = {r['kind']:r['n'] for r in rows}
         return {'total':sum(kinds.values()),'sources':sources,'merged':sources-sum(kinds.values()),'kinds':kinds,'root':self.root,'scan':dict(self.scan_state),
-                'issues':len(self.issues()),'password_count':len(self.passwords),'interval':self.interval}
+                'issues':len(self.issues()),'folder_suggestions':len(self.ignored.suggestions()),'password_count':len(self.passwords),'interval':self.interval}
 
     def external_path(self,book):
         path = self.path(book)
@@ -610,6 +620,7 @@ class Handler(BaseHTTPRequestHandler):
             if url.path=='/api/wishlist/shot':return self.json(self.lib.wishlist.shot(query.get('id','')))
             if url.path=='/api/auto-clean':return self.json(self.lib.auto.status())
             if url.path=='/api/tree':return self.json(self.lib.tree.node(json.loads(query.get('path','[]'))))
+            if url.path=='/api/ignored':return self.json(self.lib.ignored.public())
             if url.path=='/api/clean/job':return self.json(self.lib.cleaner.public(query['job_id'],query.get('page',1),query.get('category','')))
             if url.path=='/api/weread':return self.json(self.lib.weread.status())
             if url.path=='/api/weread/upload':return self.json(self.lib.weread.task(query.get('task','')))
@@ -702,6 +713,7 @@ class Handler(BaseHTTPRequestHandler):
             if self.path=='/api/netdisk/login':return self.json(self.lib.netdisk.drive(str(data.get('drive',''))).login())
             if self.path=='/api/netdisk/logout':return self.json(self.lib.netdisk.drive(str(data.get('drive',''))).logout())
             if self.path=='/api/netdisk/fetch':return self.json(self.lib.netdisk.fetch(str(data.get('text',''))[:20000]))
+            if self.path=='/api/ignored':return self.json(self.lib.ignored.change(data))
             if self.path=='/api/scan':return self.json({'started':self.lib.start_scan(force=True)})
             if self.path=='/api/settings':
                 self.lib.settings(data)

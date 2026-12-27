@@ -178,6 +178,7 @@ class CatalogOrganizer:
             self.cache.clear()
             # Folder counts follow new scans and regrouped duplicates.
             if hasattr(self.lib,'tree'):self.lib.tree.invalidate()
+            if hasattr(self.lib,'ignored'):self.lib.ignored.invalidate()
             return {'sources':len(rows),'books':len(groups),'merged':len(changes)}
 
     def facets(self):
